@@ -18,9 +18,17 @@ import net.minecraft.network.chat.Component;
 
 public class PackMixScreen extends Screen {
 	private static final int CELL = 30;
-	private static final int SIDE = 100;
+	private static final int SIDE = 8;
 	private static final int RIGHT = 90;
-	private static final String[] BOTTOM = {"Применить", "Убрать всё", "Папка", "Обновить", "Тема", "Цвет"};
+	private static final String[] BOTTOM = {"Применить", "Убрать всё", "Папка", "Обновить", "Тема"};
+	private static final String[] COLUMNS = {"Оружие", "Броня", "PvP", "Вид"};
+	private static final PackMixer.Category[][] GROUPS = {
+		{PackMixer.Category.SWORD, PackMixer.Category.AXE, PackMixer.Category.MACE, PackMixer.Category.BOW, PackMixer.Category.SHIELD},
+		{PackMixer.Category.DIAMOND_ARMOR, PackMixer.Category.NETHERITE_ARMOR, PackMixer.Category.TOTEM},
+		{PackMixer.Category.PEARL, PackMixer.Category.GAPPLE, PackMixer.Category.CRYSTAL, PackMixer.Category.WIND, PackMixer.Category.COBWEB},
+		{PackMixer.Category.CROSSHAIR, PackMixer.Category.HEARTS, PackMixer.Category.FIRE}};
+	private static final int ROW = 20;
+	private boolean picking;
 
 	private final State state = new State();
 	private final Map<String, Icon> icons = new HashMap<>();
@@ -40,14 +48,16 @@ public class PackMixScreen extends Screen {
 
 	@Override
 	protected void init() {
-		w = Math.min(width - 8, 460);
+		w = Math.min(width - 8, 380);
 		h = Math.min(height - 8, 250);
 		x0 = (width - w) / 2;
 		y0 = (height - h) / 2;
 		columns = Math.max(1, (w - SIDE - RIGHT - 8) / CELL);
+
 		rows = Math.max(1, (h - 66) / CELL);
 		packs = PackMixer.listPacks(State.packsDir());
 
+		if (!picking) return;
 		EditBox search = new EditBox(font, x0 + SIDE + 4, y0 + 4, columns * CELL - 76, 16, Component.literal("Поиск"));
 		search.setValue(query);
 		search.setResponder(value -> {
@@ -88,28 +98,117 @@ public class PackMixScreen extends Screen {
 		return pack.equals(PackMixer.LOW_FIRE) ? "Низкий огонь" : pack;
 	}
 
-	private int rowHeight() {
-		return Math.max(9, (h - 22) / PackMixer.Category.values().length);
+	private int columnWidth() {
+		return Math.min(112, (width - 8) / COLUMNS.length);
+	}
+
+	private int columnX(int i) {
+		return (width - columnWidth() * COLUMNS.length) / 2 + i * columnWidth() + 3;
+	}
+
+	private int columnY() {
+		return Math.max(22, (height - 170) / 2);
+	}
+
+	private int bottomX(int i) {
+		return (width - BOTTOM.length * 64) / 2 + i * 64;
+	}
+
+	private int dotX(int i) {
+		return (width - State.ACCENTS.length * 14) / 2 + i * 14;
+	}
+
+	private void drawMenu(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		boolean light = state.light();
+		int panel = light ? 0xC8F2F3F8 : 0xB0101014;
+		int row = light ? 0x90BCC2D4 : 0x80262630;
+		int hover = light ? 0xC0A8B0C8 : 0xB03A3A48;
+		int text = light ? 0xFF151A24 : 0xFFD8D8E0;
+		int accent = state.accent();
+		int cw = columnWidth() - 6;
+		String hint = status;
+
+		for (int i = 0; i < COLUMNS.length; i++) {
+			int x = columnX(i);
+			int top = columnY();
+			Ui.round(g, x, top, cw, 24 + 5 * ROW, 9, panel);
+			g.fill(x + 8, top + 8, x + 14, top + 14, accent);
+			g.text(font, COLUMNS[i], x + 20, top + 7, light ? 0xFF000000 : 0xFFFFFFFF, false);
+			for (int j = 0; j < GROUPS[i].length; j++) {
+				PackMixer.Category c = GROUPS[i][j];
+				int y = top + 22 + j * ROW;
+				boolean over = Ui.inside(mouseX, mouseY, x + 4, y, cw - 8, ROW - 2);
+				String chosen = state.chosen(c);
+				Ui.round(g, x + 4, y, cw - 8, ROW - 2, 5, over ? hover : row);
+				if (!chosen.isEmpty()) g.fill(x + 4, y + 4, x + 6, y + ROW - 6, accent);
+				g.text(font, font.plainSubstrByWidth(c.title, cw - 30), x + 9, y + 5, chosen.isEmpty() ? text : accent, false);
+				category = c;
+				if (!chosen.isEmpty() && !chosen.equals(PackMixer.LOW_FIRE) && icon(chosen) != null) {
+					icon(chosen).draw(g, x + cw - 22, y + 1, 16);
+				} else {
+					g.text(font, "=", x + cw - 15, y + 5, 0xFF777788, false);
+				}
+				if (over) hint = c.title + ": " + name(chosen);
+			}
+		}
+
+		g.text(font, hint, (width - font.width(hint)) / 2, columnY() - 14, 0xFFFFFFFF, true);
+		int y = columnY() + 130;
+		for (int i = 0; i < State.ACCENTS.length; i++) {
+			Ui.round(g, dotX(i), y, 10, 10, 3, State.ACCENTS[i]);
+		}
+		for (int i = 0; i < BOTTOM.length; i++) {
+			Ui.button(g, font, BOTTOM[i], bottomX(i), y + 16, 60, 18, i == 0 ? accent : panel, i == 0 ? 0xFF000000 : text);
+		}
+	}
+
+	private boolean clickMenu(double mx, double my) {
+		int cw = columnWidth() - 6;
+		for (int i = 0; i < COLUMNS.length; i++) {
+			for (int j = 0; j < GROUPS[i].length; j++) {
+				if (Ui.inside(mx, my, columnX(i) + 4, columnY() + 22 + j * ROW, cw - 8, ROW - 2)) {
+					category = GROUPS[i][j];
+					picking = true;
+					onlyFavorites = false;
+					query = "";
+					scroll = 0;
+					rebuildWidgets();
+					return true;
+				}
+			}
+		}
+		int y = columnY() + 130;
+		for (int i = 0; i < State.ACCENTS.length; i++) {
+			if (Ui.inside(mx, my, dotX(i), y, 10, 10)) {
+				state.data.put("accent", String.valueOf(i));
+				state.save();
+				return true;
+			}
+		}
+		for (int i = 0; i < BOTTOM.length; i++) {
+			if (Ui.inside(mx, my, bottomX(i), y + 16, 60, 18)) {
+				bottom(i);
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+		if (!picking) {
+			drawMenu(g, mouseX, mouseY);
+			super.extractRenderState(g, mouseX, mouseY, delta);
+			return;
+		}
 		boolean light = state.light();
-		int bg = light ? 0xF0E8EAF0 : 0xF0151A24;
-		int cell = light ? 0xFFC9CEDB : 0xFF252D3D;
+		int bg = light ? 0xC8F2F3F8 : 0xB40E1018;
+		int cell = light ? 0x90BCC2D4 : 0x70343A4C;
 		int text = light ? 0xFF151A24 : 0xFFE8EAF0;
 		int accent = state.accent();
 
-		g.fill(x0, y0, x0 + w, y0 + h, bg);
-		g.text(font, "PackMix", x0 + 6, y0 + 8, accent, false);
-
-		int y = y0 + 22;
-		for (PackMixer.Category c : PackMixer.Category.values()) {
-			if (c == category) g.fill(x0 + 2, y, x0 + SIDE - 2, y + rowHeight(), accent);
-			g.text(font, c.title, x0 + 6, y + (rowHeight() - 8) / 2, c == category ? 0xFF000000 : text, false);
-			y += rowHeight();
-		}
-
+		Ui.round(g, x0, y0, w, h, 10, bg);
+		Ui.round(g, x0 + 2, y0 + 20, SIDE - 4, h - 54, 7, light ? 0x50FFFFFF : 0x40000000);
 		int gridX = x0 + SIDE + 4;
 		int gridY = y0 + 24;
 		Ui.button(g, font, onlyFavorites ? "Избранное" : "Все паки", gridX + columns * CELL - 72, y0 + 4, 70, 16, cell, text);
@@ -123,7 +222,9 @@ public class PackMixScreen extends Screen {
 			String pack = list.get(i);
 			int cx = gridX + (i % columns) * CELL;
 			int cy = gridY + (i / columns - scroll) * CELL;
-			g.fill(cx, cy, cx + CELL - 2, cy + CELL - 2, cell);
+			boolean over = Ui.inside(mouseX, mouseY, cx, cy, CELL - 2, CELL - 2);
+			if (pack.equals(state.chosen(category))) Ui.round(g, cx - 1, cy - 1, CELL, CELL, 7, accent);
+			Ui.round(g, cx, cy, CELL - 2, CELL - 2, 6, over ? (light ? 0xFFDDE1EE : 0xFF3A4258) : (light ? 0xFFC9CEDB : 0xFF1C202C));
 			if (pack.equals(PackMixer.LOW_FIRE)) {
 				g.fill(cx + 6, cy + 18, cx + 22, cy + 22, 0xFFFF9A1F);
 			} else if (pack.isEmpty()) {
@@ -132,24 +233,22 @@ public class PackMixScreen extends Screen {
 				icon(pack).draw(g, cx + 2, cy + 2, 24);
 			}
 			if (favorites.contains(pack)) g.fill(cx + 22, cy + 2, cx + 26, cy + 6, 0xFFFFD83D);
-			if (pack.equals(state.chosen(category))) Ui.frame(g, cx, cy, CELL - 2, CELL - 2, accent);
 			if (Ui.inside(mouseX, mouseY, cx, cy, CELL - 2, CELL - 2)) hovered = pack;
 		}
 
 		// правая панель: крупное превью
 		String shown = hovered != null ? hovered : state.chosen(category);
 		int px = x0 + w - RIGHT;
-		g.fill(px, y0 + 24, px + 84, y0 + 108, cell);
+		Ui.round(g, px, y0 + 24, 84, 84, 8, cell);
 		if (!shown.isEmpty() && !shown.equals(PackMixer.LOW_FIRE) && icon(shown) != null) {
 			icon(shown).draw(g, px + 10, y0 + 34, 64);
 		}
 		g.text(font, font.plainSubstrByWidth(name(shown), 84), px, y0 + 112, text, false);
 		Ui.button(g, font, "Редактор", px, y0 + 126, 84, 16, cell, text);
 
-		int bw = (w - 8) / BOTTOM.length;
-		for (int i = 0; i < BOTTOM.length; i++) {
-			Ui.button(g, font, BOTTOM[i], x0 + 4 + i * bw, y0 + h - 30, bw - 2, 16, i == 0 ? accent : cell, i == 0 ? 0xFF000000 : text);
-		}
+		Ui.button(g, font, "Назад", x0 + 6, y0 + h - 32, 70, 18, cell, text);
+		Ui.button(g, font, "Применить", x0 + 80, y0 + h - 32, 80, 18, accent, 0xFF000000);
+		g.text(font, category.title, x0 + 168, y0 + h - 27, accent, false);
 		g.text(font, font.plainSubstrByWidth(status, w - 8), x0 + 4, y0 + h - 11, text, false);
 
 		super.extractRenderState(g, mouseX, mouseY, delta);
@@ -160,14 +259,17 @@ public class PackMixScreen extends Screen {
 		double mx = event.x();
 		double my = event.y();
 
-		int y = y0 + 22;
-		for (PackMixer.Category c : PackMixer.Category.values()) {
-			if (Ui.inside(mx, my, x0, y, SIDE, rowHeight())) {
-				category = c;
-				scroll = 0;
-				return true;
-			}
-			y += rowHeight();
+		if (!picking) {
+			return clickMenu(mx, my) || super.mouseClicked(event, doubleClick);
+		}
+		if (Ui.inside(mx, my, x0 + 6, y0 + h - 32, 70, 18)) {
+			picking = false;
+			rebuildWidgets();
+			return true;
+		}
+		if (Ui.inside(mx, my, x0 + 80, y0 + h - 32, 80, 18)) {
+			status = state.apply();
+			return true;
 		}
 
 		int gridX = x0 + SIDE + 4;
@@ -196,13 +298,6 @@ public class PackMixScreen extends Screen {
 			openEditor();
 			return true;
 		}
-		int bw = (w - 8) / BOTTOM.length;
-		for (int i = 0; i < BOTTOM.length; i++) {
-			if (Ui.inside(mx, my, x0 + 4 + i * bw, y0 + h - 30, bw - 2, 16)) {
-				bottom(i);
-				return true;
-			}
-		}
 		return super.mouseClicked(event, doubleClick);
 	}
 
@@ -218,14 +313,7 @@ public class PackMixScreen extends Screen {
 				icons.clear();
 				rebuildWidgets();
 			}
-			case 4 -> state.data.put("light", String.valueOf(!state.light()));
-			default -> {
-				int next = 0;
-				for (int i = 0; i < State.ACCENTS.length; i++) {
-					if (State.ACCENTS[i] == state.accent()) next = (i + 1) % State.ACCENTS.length;
-				}
-				state.data.put("accent", String.valueOf(next));
-			}
+			default -> state.data.put("light", String.valueOf(!state.light()));
 		}
 		state.save();
 	}
