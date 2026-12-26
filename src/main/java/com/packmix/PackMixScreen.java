@@ -11,6 +11,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 
 public class PackMixScreen extends Screen {
 	private static final String PACK_ID = "file/" + PackMixer.OUTPUT;
@@ -51,7 +52,7 @@ public class PackMixScreen extends Screen {
 
 		y += 4;
 		addRenderableWidget(Button.builder(Component.literal("Применить"), b -> apply()).bounds(left, y, 98, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("Папка паков"), b -> { try { new ProcessBuilder("explorer.exe", packsDir().toAbsolutePath().toString()).start(); } catch (IOException e) { status = "Ошибка: " + e.getMessage(); rebuildWidgets(); } }).bounds(left + 101, y, 98, 20).build());
+		addRenderableWidget(Button.builder(Component.literal("Папка паков"), b -> Util.getPlatform().openPath(packsDir())).bounds(left + 101, y, 98, 20).build());
 		addRenderableWidget(Button.builder(Component.literal("Обновить"), b -> rebuildWidgets()).bounds(left + 202, y, 98, 20).build());
 	}
 
