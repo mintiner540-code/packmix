@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "packmix",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "PackMix",
-  "description": "Выбор текстур из разных паков по категориям. Меню на правый Shift.",
+  "description": "Выбор текстур из разных паков по категориям. Меню с картинками на правый Shift, колесо мечей на R.",
   "environment": "client",
   "entrypoints": { "client": ["com.packmix.PackMixClient"] },
-  "depends": { "fabricloader": ">=0.20.1", "minecraft": ">=26.4 <26.5", "java": ">=25", "fabric-api": "*" }
+  "depends": { "fabricloader": ">=0.20.1", "minecraft": ">=26.3 <26.4", "java": ">=25", "fabric-api": "*" }
 }

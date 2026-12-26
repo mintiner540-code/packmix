@@ -13,10 +13,15 @@ public class PackMixClient implements ClientModInitializer {
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("packmix", "main"));
 		KeyMapping open = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.packmix.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
+		KeyMapping wheel = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.packmix.wheel", InputConstants.Type.KEYBOARD, InputConstants.KEY_R, category));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (open.consumeClick()) {
 				client.gui.setScreen(new PackMixScreen());
+			}
+			while (wheel.consumeClick()) {
+				client.gui.setScreen(new WheelScreen(wheel));
 			}
 		});
 	}
