@@ -37,7 +37,7 @@ public final class PackMixer {
 		CROSSHAIR("Прицелы", "gui/sprites/hud/crosshair", "gui/sprites/hud/crosshair"),
 		DIAMOND_ARMOR("Алмазная броня", "item/diamond_(helmet|chestplate|leggings|boots)|entity/equipment/humanoid(_leggings)?/diamond", "item/diamond_chestplate", "item/diamond_helmet"),
 		NETHERITE_ARMOR("Незер броня", "item/netherite_(helmet|chestplate|leggings|boots)|entity/equipment/humanoid(_leggings)?/netherite", "item/netherite_chestplate", "item/netherite_helmet"),
-		SHIELD("Щиты", "entity/shield(_base[a-z_]*|/[a-z_]+)", "entity/shield_base_nopattern", "entity/shield/shield_base_nopattern", "entity/shield_base"),
+		SHIELD("Щиты", "entity/shield(_base[a-z_]*|/[a-z_]+)|item/shield(_blocking)?", "entity/shield_base_nopattern", "entity/shield/shield_base_nopattern", "entity/shield_base"),
 		HEARTS("Здоровье и еда", "gui/sprites/hud/(heart/[a-z_]+|food_[a-z_]+)", "gui/sprites/hud/heart/full", "gui/sprites/hud/food_full"),
 		PEARL("Перки", "item/ender_pearl", "item/ender_pearl"),
 		GAPPLE("Гэплы", "item/(enchanted_)?golden_apple", "item/golden_apple"),
@@ -182,14 +182,88 @@ public final class PackMixer {
 			}
 			Path pack = packsDir.resolve(name);
 			if (Files.isDirectory(pack)) {
-				count += copy(pack, out, c);
+				count += copyAll(pack, out, c);
 			} else if (Files.isRegularFile(pack)) {
 				try (FileSystem zip = FileSystems.newFileSystem(pack)) {
-					count += copy(zip.getPath("/"), out, c);
+					count += copyAll(zip.getPath("/"), out, c);
 				}
 			}
 		}
 		return count;
+	}
+
+	/** Корень пака и его overlay-папки: картинки, затем модели. */
+	private static int copyAll(Path pack, Path out, Category c) throws IOException {
+		List<Path> roots = new ArrayList<>();
+		roots.add(pack);
+		try (Stream<Path> s = Files.list(pack)) {
+			s.filter(p -> Files.isDirectory(p.resolve("assets"))).sorted().forEach(roots::add);
+		}
+		int count = 0;
+		for (Path root : roots) {
+			count += copy(root, out, c);
+			count += copyModels(root, out, c);
+		}
+		return count;
+	}
+
+	private static final Pattern JSON_STRING = Pattern.compile("\"((?:[a-z0-9_.-]+:)?[a-z0-9_./-]+)\"");
+
+	/** Копирует модели предметов и брони вместе со всем, на что они ссылаются. */
+	private static int copyModels(Path root, Path out, Category c) throws IOException {
+		Path minecraft = root.resolve("assets/minecraft");
+		if (!Files.isDirectory(minecraft)) return 0;
+		List<Path> queue = new ArrayList<>();
+		for (String folder : new String[] {"items", "models/item", "equipment"}) {
+			Path dir = minecraft.resolve(folder);
+			if (!Files.isDirectory(dir)) continue;
+			try (Stream<Path> s = Files.list(dir)) {
+				for (Path file : s.filter(Files::isRegularFile).toList()) {
+					String name = file.getFileName().toString();
+					if (!name.endsWith(".json")) continue;
+					name = name.substring(0, name.length() - 5);
+					boolean wanted = folder.equals("equipment")
+							? (c == Category.DIAMOND_ARMOR && name.equals("diamond")) || (c == Category.NETHERITE_ARMOR && name.equals("netherite"))
+							: c.pattern.matcher("item/" + name + ".png").matches();
+					if (wanted) queue.add(file);
+				}
+			}
+		}
+		int count = 0;
+		var seen = new java.util.HashSet<String>();
+		for (int i = 0; i < queue.size(); i++) {
+			Path file = queue.get(i);
+			if (!seen.add(root.relativize(file).toString())) continue;
+			String json = Files.readString(file);
+			// модели старых паков (1.8) новую игру только ломают
+			if (json.contains("\"items/") || json.contains("\"blocks/")) continue;
+			count += copyFile(root, out, file);
+			var m = JSON_STRING.matcher(json);
+			while (m.find()) {
+				String value = m.group(1);
+				int colon = value.indexOf(':');
+				Path assets = root.resolve("assets").resolve(colon < 0 ? "minecraft" : value.substring(0, colon));
+				String path = value.substring(colon + 1);
+				if (path.isEmpty() || path.startsWith("/") || path.contains("..")) continue;
+				Path model = assets.resolve("models/" + path + ".json");
+				if (Files.isRegularFile(model)) queue.add(model);
+				for (String folder : new String[] {"textures/", "textures/entity/equipment/humanoid/", "textures/entity/equipment/humanoid_leggings/"}) {
+					Path texture = assets.resolve(folder + path + ".png");
+					if (!Files.isRegularFile(texture)) continue;
+					count += copyFile(root, out, texture);
+					Path meta = assets.resolve(folder + path + ".png.mcmeta");
+					if (Files.isRegularFile(meta)) copyFile(root, out, meta);
+				}
+			}
+		}
+		return count;
+	}
+
+	private static int copyFile(Path root, Path out, Path file) throws IOException {
+		Path target = out.resolve(root.relativize(file).toString().replace('\\', '/'));
+		Files.createDirectories(target.getParent());
+		Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+		return 1;
 	}
 
 	private static int copy(Path root, Path out, Category category) throws IOException {
