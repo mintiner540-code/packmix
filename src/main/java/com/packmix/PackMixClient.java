@@ -6,15 +6,16 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
+import org.lwjgl.sdl.SDLScancode;
 
 public class PackMixClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("packmix", "main"));
 		KeyMapping open = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.packmix.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
+				"PackMix: меню", InputConstants.Type.KEYBOARD, SDLScancode.SDL_SCANCODE_BACKSLASH, category));
 		KeyMapping wheel = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.packmix.wheel", InputConstants.Type.KEYBOARD, InputConstants.KEY_R, category));
+				"PackMix: колесо мечей", InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_MIDDLE, category));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (open.consumeClick()) {

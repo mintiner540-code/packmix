@@ -36,7 +36,7 @@ public class WheelScreen extends Screen {
 		int cx = width / 2;
 		int cy = height / 2;
 		if (packs.isEmpty()) {
-			String hint = "Добавь мечи в избранное: правый Shift, потом ПКМ по мечу";
+			String hint = "Добавь мечи в избранное: клавиша \\, потом ПКМ по мечу";
 			g.text(font, hint, cx - font.width(hint) / 2, cy, 0xFFFFFFFF, true);
 			return;
 		}
@@ -51,7 +51,7 @@ public class WheelScreen extends Screen {
 			double angle = Math.PI * 2 * i / packs.size();
 			int x = cx + (int) (Math.sin(angle) * 70) - 18;
 			int y = cy - (int) (Math.cos(angle) * 70) - 18;
-			g.fill(x, y, x + 36, y + 36, i == selected ? state.accent() : 0xC0151A24);
+			Ui.round(g, x, y, 36, 36, 12, i == selected ? state.accent() : 0xB40E1018);
 			icons.get(i).draw(g, x + 2, y + 2, 32);
 		}
 		if (selected >= 0) {
@@ -75,6 +75,15 @@ public class WheelScreen extends Screen {
 			return true;
 		}
 		return super.keyReleased(event);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (key.matchesMouse(event)) {
+			choose();
+			return true;
+		}
+		return super.mouseReleased(event);
 	}
 
 	@Override
