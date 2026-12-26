@@ -4,6 +4,8 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 import javax.imageio.ImageIO;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -68,7 +70,7 @@ public class EditorScreen extends Screen {
 		int cell = size / image.res;
 		int x = (int) (event.x() - cx) / cell;
 		int y = (int) (event.y() - cy) / cell;
-		image.pixels[y * image.res + x] = event.button() == 0 ? color : 0;
+		image.pixels[y * image.res + x] = event.button() == InputConstants.MOUSE_BUTTON_LEFT ? color : 0;
 		return true;
 	}
 

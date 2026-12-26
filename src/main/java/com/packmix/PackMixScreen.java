@@ -1,6 +1,8 @@
 package com.packmix;
 
 import java.io.IOException;
+
+import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -284,7 +286,7 @@ public class PackMixScreen extends Screen {
 			List<String> list = entries();
 			if (i < list.size()) {
 				String pack = list.get(i);
-				if (event.button() == 0) {
+				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 					state.data.put(category.name(), pack);
 					state.save();
 					status = "Выбрано. Нажми «Применить»";
